@@ -1,4 +1,4 @@
-# whisper-transcribe
+# whimsical-text-to-speach
 
 Transcribe audio files to text, defaulting to Czech. Runs in Docker — no local Python required. Two interchangeable engines:
 
@@ -16,7 +16,7 @@ Put source audio in `input/` and find transcripts in `output/` — both are git-
 
 ```bat
 copy .env.example .env
-docker build -t whisper-transcribe .
+docker build -t whimsical-transcribe .
 ```
 
 Edit `.env` and set `OPENAI_API_KEY` (only needed for `--engine api`). `transcribe.bat` always passes `.env` into the container, so the file must exist even if empty.

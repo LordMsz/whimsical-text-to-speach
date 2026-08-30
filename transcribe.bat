@@ -1,8 +1,6 @@
 @echo off
 REM Usage: transcribe.bat <input\filename.mp3> [--engine local|api] [--model medium] [--language cs]
 REM Path is relative to this project folder, e.g. input\myfile.mp3.
-REM This Docker path is CUDA-only and covers the "local" engine; for --engine api you
-REM don't need Docker or a GPU at all — see README for the plain "python transcribe.py" usage.
 
 set SCRIPT_DIR=%~dp0
 set FILE=%~1
@@ -26,7 +24,7 @@ goto args_loop
 
 docker run --rm --gpus all ^
     -v "%SCRIPT_DIR%:/audio" ^
-    -v "whisper-models:/root/.cache/huggingface" ^
+    -v "whimsical-models:/root/.cache/huggingface" ^
     --env-file "%SCRIPT_DIR%.env" ^
-    whisper-transcribe ^
+    whimsical-transcribe ^
     "/audio/%FILE%" %EXTRA_ARGS%
