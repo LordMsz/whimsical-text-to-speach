@@ -1,0 +1,13 @@
+# Audio inputs and generated transcripts
+/input/*
+!/input/.gitkeep
+/output/*
+!/output/.gitkeep
+
+# Secrets
+.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/

@@ -1,0 +1,52 @@
+import argparse
+import sys
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+from transcribers import local_whisper, openai_api
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Transcribe an audio file using a local Whisper model or the OpenAI API")
+    parser.add_argument("audio", help="Path to the audio file (mp3, wav, mp4, ...)")
+    parser.add_argument("--engine", default="local", choices=["local", "api"],
+                        help="Transcription engine: 'local' (faster-whisper) or 'api' (OpenAI) (default: local)")
+    parser.add_argument("--language", default="cs", help="Language code (default: cs for Czech)")
+    parser.add_argument("--output-dir", default="output", help="Directory the .txt transcript is written to (default: output)")
+
+    local_group = parser.add_argument_group("local engine options")
+    local_group.add_argument("--model", default=local_whisper.DEFAULT_MODEL,
+                              choices=["tiny", "base", "small", "medium", "large-v2", "large-v3"],
+                              help=f"Whisper model size (default: {local_whisper.DEFAULT_MODEL})")
+    local_group.add_argument("--device", default="auto", choices=["auto", "cuda", "cpu"],
+                              help="Device to use (default: auto)")
+
+    api_group = parser.add_argument_group("api engine options")
+    api_group.add_argument("--api-model", default=openai_api.DEFAULT_MODEL,
+                            help=f"OpenAI transcription model (default: {openai_api.DEFAULT_MODEL})")
+
+    args = parser.parse_args()
+
+    audio_path = Path(args.audio)
+    if not audio_path.exists():
+        print(f"Error: file not found: {audio_path}", file=sys.stderr)
+        sys.exit(1)
+
+    load_dotenv()
+
+    if args.engine == "local":
+        text = local_whisper.transcribe(str(audio_path), model_size=args.model, language=args.language, device=args.device)
+    else:
+        text = openai_api.transcribe(str(audio_path), language=args.language, model=args.api_model)
+
+    output_dir = Path(args.output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    output_path = output_dir / audio_path.with_suffix(".txt").name
+    output_path.write_text(text, encoding="utf-8")
+
+    print(f"\nTranscript saved to: {output_path}")
+
+
+if __name__ == "__main__":
+    main()
