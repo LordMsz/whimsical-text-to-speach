@@ -1,12 +1,14 @@
+import logging
 import math
 import os
 import re
 import subprocess
-import sys
 import tempfile
 from pathlib import Path
 
 from openai import OpenAI
+
+LOGGER = logging.getLogger("transcribe")
 
 DEFAULT_MODEL = "gpt-transcribe"
 DEFAULT_CHUNK_MINUTES = 5
@@ -21,6 +23,7 @@ MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024
 
 
 def _audio_duration_seconds(audio_path: str) -> float:
+    LOGGER.info("Reading audio duration with ffprobe")
     try:
         result = subprocess.run(
             [
@@ -46,6 +49,12 @@ def _audio_duration_seconds(audio_path: str) -> float:
 
 
 def _create_chunk(source_path: str, chunk_path: Path, start_seconds: float, duration_seconds: float) -> None:
+    LOGGER.info(
+        "Creating chunk %s (%.1fs to %.1fs)",
+        chunk_path.name,
+        start_seconds,
+        start_seconds + duration_seconds,
+    )
     try:
         subprocess.run(
             [
@@ -91,16 +100,19 @@ def _normalize_word(word: str) -> str:
     return re.sub(r"^\W+|\W+$", "", word, flags=re.UNICODE).casefold()
 
 
-def _transcribe_file(client: OpenAI, audio_path: str, create_kwargs: dict) -> str:
+def _transcribe_file(client: OpenAI, audio_path: str, create_kwargs: dict, label: str) -> str:
     file_size = os.path.getsize(audio_path)
     if file_size > MAX_FILE_SIZE_BYTES:
         raise RuntimeError(
             f"File is {file_size / 1024 / 1024:.1f} MB, which exceeds the OpenAI API's 25 MB limit."
         )
 
+    LOGGER.info("Submitting %s to OpenAI (%.1f MB)", label, file_size / 1024 / 1024)
     with open(audio_path, "rb") as audio_file:
         result = client.audio.transcriptions.create(file=audio_file, **create_kwargs)
-    return result.text.strip()
+    text = result.text.strip()
+    LOGGER.info("Completed %s (%d characters)", label, len(text))
+    return text
 
 
 def transcribe(
@@ -134,14 +146,21 @@ def transcribe(
     else:
         create_kwargs["language"] = language
         if keywords:
-            print(f"[api] Warning: --keywords is not supported by '{model}', ignoring.", file=sys.stderr)
+            LOGGER.warning("--keywords is not supported by '%s'; ignoring.", model)
 
     duration_seconds = _audio_duration_seconds(audio_path)
     chunk_seconds = chunk_minutes * 60
-    should_chunk = duration_seconds > chunk_seconds or os.path.getsize(audio_path) > MAX_FILE_SIZE_BYTES
+    source_size = os.path.getsize(audio_path)
+    should_chunk = duration_seconds > chunk_seconds or source_size > MAX_FILE_SIZE_BYTES
+    LOGGER.info(
+        "Input is %.1f seconds and %.1f MB; chunking threshold is %d minutes",
+        duration_seconds,
+        source_size / 1024 / 1024,
+        chunk_minutes,
+    )
     if not should_chunk:
-        print(f"[api] Transcribing with '{model}': {audio_path}")
-        text = _transcribe_file(client, audio_path, create_kwargs)
+        LOGGER.info("Transcribing one file with '%s'", model)
+        text = _transcribe_file(client, audio_path, create_kwargs, "input file")
         print(text)
         return text + "\n"
 
@@ -152,18 +171,28 @@ def transcribe(
         chunk_specs.append((start_seconds, current_duration))
         start_seconds += chunk_seconds - chunk_overlap_seconds
 
-    print(f"[api] Transcribing {len(chunk_specs)} chunks with '{model}': {audio_path}")
+    LOGGER.info(
+        "Transcribing %d chunks with '%s' (%d-second chunks, %d-second overlap)",
+        len(chunk_specs),
+        model,
+        chunk_seconds,
+        chunk_overlap_seconds,
+    )
     transcripts = []
     with tempfile.TemporaryDirectory(prefix="transcription-") as temp_dir:
         for index, (start_seconds, current_duration) in enumerate(chunk_specs, start=1):
             chunk_path = Path(temp_dir) / f"chunk-{index:03d}.mp3"
             _create_chunk(audio_path, chunk_path, start_seconds, current_duration)
-            print(
-                f"[api] Chunk {index}/{len(chunk_specs)} "
-                f"({start_seconds:.1f}s-{start_seconds + current_duration:.1f}s)"
+            transcripts.append(
+                _transcribe_file(
+                    client,
+                    str(chunk_path),
+                    create_kwargs,
+                    f"chunk {index}/{len(chunk_specs)}",
+                )
             )
-            transcripts.append(_transcribe_file(client, str(chunk_path), create_kwargs))
 
+    LOGGER.info("Merging %d chunk transcripts and removing overlap", len(transcripts))
     text = _merge_transcripts(transcripts)
     print(text)
     return text + "\n"

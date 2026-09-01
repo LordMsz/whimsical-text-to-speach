@@ -1,10 +1,30 @@
 import argparse
+import logging
 import sys
 from pathlib import Path
 
 from dotenv import load_dotenv
 
 from transcribers import local_whisper, openai_api
+
+LOGGER = logging.getLogger("transcribe")
+
+
+def _configure_logging() -> None:
+    log_dir = Path("logs")
+    log_dir.mkdir(parents=True, exist_ok=True)
+    formatter = logging.Formatter("%(asctime)s %(levelname)s %(message)s", "%Y-%m-%d %H:%M:%S")
+
+    stdout_handler = logging.StreamHandler(sys.stdout)
+    stdout_handler.setFormatter(formatter)
+    file_handler = logging.FileHandler(log_dir / "transcribe.log", encoding="utf-8")
+    file_handler.setFormatter(formatter)
+
+    LOGGER.setLevel(logging.INFO)
+    LOGGER.handlers.clear()
+    LOGGER.addHandler(stdout_handler)
+    LOGGER.addHandler(file_handler)
+    LOGGER.propagate = False
 
 
 def main():
@@ -52,11 +72,14 @@ def main():
         print("Error: --chunk-overlap-seconds must be shorter than --chunk-minutes", file=sys.stderr)
         sys.exit(1)
 
+    _configure_logging()
     load_dotenv()
 
     if args.engine == "local":
+        LOGGER.info("Starting local transcription for %s", audio_path)
         text = local_whisper.transcribe(str(audio_path), model_size=args.model, language=args.language, device=args.device)
     else:
+        LOGGER.info("Starting API transcription for %s", audio_path)
         text = openai_api.transcribe(
             str(audio_path),
             language=args.language,
@@ -72,7 +95,7 @@ def main():
     output_path = output_dir / audio_path.with_suffix(".txt").name
     output_path.write_text(text, encoding="utf-8")
 
-    print(f"\nTranscript saved to: {output_path}")
+    LOGGER.info("Transcript saved to: %s", output_path)
 
 
 if __name__ == "__main__":

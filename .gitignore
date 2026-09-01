@@ -4,6 +4,9 @@
 /output/*
 !/output/.gitkeep
 
+# Runtime logs
+/logs/
+
 # Secrets
 .env
 

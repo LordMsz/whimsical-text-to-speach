@@ -31,7 +31,7 @@ transcribe.bat input\file.mp3 --model small
 transcribe.bat input\file.mp3 --engine api
 ```
 
-Output is printed to the console and saved as `output\<filename>.txt`.
+Output is printed to the console and saved as `output\<filename>.txt`. Progress messages stream to Docker Desktop and are appended to `logs\transcribe.log` on the host; the `logs` directory is git-ignored.
 
 The API engine automatically splits recordings longer than five minutes (and inputs over 25 MB) into 16 kHz mono MP3 chunks. Adjacent chunks overlap by two seconds to preserve speech at their boundary, and the overlapping transcript text is removed when results are combined. The temporary chunks are deleted automatically. Use the local engine for fully offline transcription.
 
