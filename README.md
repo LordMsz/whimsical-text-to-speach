@@ -33,7 +33,7 @@ transcribe.bat input\file.mp3 --engine api
 
 Output is printed to the console and saved as `output\<filename>.txt`.
 
-The OpenAI API rejects files over 25 MB — split/compress large files yourself first, or use the local engine.
+The API engine automatically splits recordings longer than five minutes (and inputs over 25 MB) into 16 kHz mono MP3 chunks. Adjacent chunks overlap by two seconds to preserve speech at their boundary, and the overlapping transcript text is removed when results are combined. The temporary chunks are deleted automatically. Use the local engine for fully offline transcription.
 
 ## Options
 
@@ -47,3 +47,5 @@ The OpenAI API rejects files over 25 MB — split/compress large files yourself 
 | `--api-model` | `gpt-transcribe` | *(api only)* OpenAI transcription model, e.g. `whisper-1`, `gpt-4o-mini-transcribe` |
 | `--prompt` | `None` | *(api only)* Text to guide the transcription's style/vocabulary |
 | `--keywords` | `None` | *(api only)* One or more keywords to bias the transcription toward, e.g. `--keywords foo bar` |
+| `--chunk-minutes` | `5` | *(api only)* Split recordings longer than this duration |
+| `--chunk-overlap-seconds` | `2` | *(api only)* Seconds of overlap between chunks to preserve boundary speech |

@@ -27,6 +27,10 @@ def main():
                             help=f"OpenAI transcription model (default: {openai_api.DEFAULT_MODEL})")
     api_group.add_argument("--prompt", default=None, help="Prompt to guide the transcription (default: None)")
     api_group.add_argument("--keywords", default=None, nargs="+", help="Keywords to guide the transcription (default: None)")
+    api_group.add_argument("--chunk-minutes", type=int, default=openai_api.DEFAULT_CHUNK_MINUTES,
+                           help=f"Split API inputs longer than this many minutes (default: {openai_api.DEFAULT_CHUNK_MINUTES})")
+    api_group.add_argument("--chunk-overlap-seconds", type=int, default=openai_api.DEFAULT_CHUNK_OVERLAP_SECONDS,
+                           help=f"Overlap API chunks to preserve boundary speech (default: {openai_api.DEFAULT_CHUNK_OVERLAP_SECONDS})")
 
     args = parser.parse_args()
 
@@ -38,13 +42,30 @@ def main():
     if args.engine == "local" and (args.prompt or args.keywords):
         print("Error: --prompt and --keywords are only supported with --engine api", file=sys.stderr)
         sys.exit(1)
+    if args.engine == "api" and args.chunk_minutes < 1:
+        print("Error: --chunk-minutes must be at least 1", file=sys.stderr)
+        sys.exit(1)
+    if args.engine == "api" and args.chunk_overlap_seconds < 0:
+        print("Error: --chunk-overlap-seconds cannot be negative", file=sys.stderr)
+        sys.exit(1)
+    if args.engine == "api" and args.chunk_overlap_seconds >= args.chunk_minutes * 60:
+        print("Error: --chunk-overlap-seconds must be shorter than --chunk-minutes", file=sys.stderr)
+        sys.exit(1)
 
     load_dotenv()
 
     if args.engine == "local":
         text = local_whisper.transcribe(str(audio_path), model_size=args.model, language=args.language, device=args.device)
     else:
-        text = openai_api.transcribe(str(audio_path), language=args.language, model=args.api_model, prompt=args.prompt, keywords=args.keywords)
+        text = openai_api.transcribe(
+            str(audio_path),
+            language=args.language,
+            model=args.api_model,
+            prompt=args.prompt,
+            keywords=args.keywords,
+            chunk_minutes=args.chunk_minutes,
+            chunk_overlap_seconds=args.chunk_overlap_seconds,
+        )
 
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
