@@ -25,6 +25,8 @@ def main():
     api_group = parser.add_argument_group("api engine options")
     api_group.add_argument("--api-model", default=openai_api.DEFAULT_MODEL,
                             help=f"OpenAI transcription model (default: {openai_api.DEFAULT_MODEL})")
+    api_group.add_argument("--prompt", default=None, help="Prompt to guide the transcription (default: None)")
+    api_group.add_argument("--keywords", default=None, nargs="+", help="Keywords to guide the transcription (default: None)")
 
     args = parser.parse_args()
 
@@ -33,12 +35,16 @@ def main():
         print(f"Error: file not found: {audio_path}", file=sys.stderr)
         sys.exit(1)
 
+    if args.engine == "local" and (args.prompt or args.keywords):
+        print("Error: --prompt and --keywords are only supported with --engine api", file=sys.stderr)
+        sys.exit(1)
+
     load_dotenv()
 
     if args.engine == "local":
         text = local_whisper.transcribe(str(audio_path), model_size=args.model, language=args.language, device=args.device)
     else:
-        text = openai_api.transcribe(str(audio_path), language=args.language, model=args.api_model)
+        text = openai_api.transcribe(str(audio_path), language=args.language, model=args.api_model, prompt=args.prompt, keywords=args.keywords)
 
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)

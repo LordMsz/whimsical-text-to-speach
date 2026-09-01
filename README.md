@@ -3,7 +3,7 @@
 Transcribe audio files to text, defaulting to Czech. Runs in Docker — no local Python required. Two interchangeable engines:
 
 - **local** — [faster-whisper](https://github.com/SYSTRAN/faster-whisper), runs on your own GPU/CPU, free, works offline.
-- **api** — OpenAI's `gpt-4o-transcribe` model, costs per minute of audio, requires an API key.
+- **api** — OpenAI's `gpt-transcribe` model, costs per minute of audio, requires an API key.
 
 Put source audio in `input/` and find transcripts in `output/` — both are git-ignored.
 
@@ -44,4 +44,6 @@ The OpenAI API rejects files over 25 MB — split/compress large files yourself 
 | `--output-dir` | `output` | Where the `.txt` transcript is written |
 | `--model` | `medium` | *(local only)* `tiny` `base` `small` `medium` `large-v2` `large-v3` |
 | `--device` | `auto` | *(local only)* `auto`, `cuda`, or `cpu` |
-| `--api-model` | `gpt-4o-transcribe` | *(api only)* OpenAI transcription model, e.g. `whisper-1`, `gpt-4o-mini-transcribe` |
+| `--api-model` | `gpt-transcribe` | *(api only)* OpenAI transcription model, e.g. `whisper-1`, `gpt-4o-mini-transcribe` |
+| `--prompt` | `None` | *(api only)* Text to guide the transcription's style/vocabulary |
+| `--keywords` | `None` | *(api only)* One or more keywords to bias the transcription toward, e.g. `--keywords foo bar` |
